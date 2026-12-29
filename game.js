@@ -24,6 +24,7 @@
     constructor() {
       this.ctx = null;
       this.master = null;
+      this.filter = null;
       this.running = false;
       this.enabled = true;
     }
@@ -40,19 +41,24 @@
       this.master.gain.value = 0.06;
       this.master.connect(this.ctx.destination);
 
-      const filter = this.ctx.createBiquadFilter();
-      filter.type = "lowpass";
-      filter.frequency.value = 420;
-      filter.connect(this.master);
+      this.filter = this.ctx.createBiquadFilter();
+      this.filter.type = "lowpass";
+      this.filter.frequency.value = 420;
+      this.filter.connect(this.master);
 
       const freqs = [110, 164.81, 220, 277.18];
       freqs.forEach((f, idx) => {
         const osc = this.ctx.createOscillator();
         osc.type = idx % 2 === 0 ? "sine" : "triangle";
         osc.frequency.value = f;
-        osc.connect(filter);
+        osc.connect(this.filter);
         osc.start();
       });
+    }
+
+    setIntensity(intense) {
+      if (!this.filter || !this.ctx) return;
+      this.filter.frequency.setTargetAtTime(intense ? 780 : 420, this.ctx.currentTime, 0.4);
     }
 
     setEnabled(enabled) {
@@ -72,6 +78,8 @@
           ? [523.25, 659.25]
           : type === "delivery"
           ? [523.25, 659.25, 783.99]
+          : type === "ui"
+          ? [660]
           : [130, 90];
 
       notes.forEach((freq, idx) => {
@@ -79,12 +87,12 @@
         const gain = this.ctx.createGain();
         osc.type = type === "hit" ? "sawtooth" : "sine";
         osc.frequency.setValueAtTime(freq, now + idx * 0.07);
-        gain.gain.setValueAtTime(0.08, now + idx * 0.07);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.07 + 0.18);
+        gain.gain.setValueAtTime(type === "ui" ? 0.04 : 0.08, now + idx * 0.07);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.07 + (type === "ui" ? 0.07 : 0.18));
         osc.connect(gain);
         gain.connect(this.ctx.destination);
         osc.start(now + idx * 0.07);
-        osc.stop(now + idx * 0.07 + 0.19);
+        osc.stop(now + idx * 0.07 + (type === "ui" ? 0.08 : 0.19));
       });
     }
   }
@@ -660,6 +668,10 @@
     }
 
     bindMenuEvents() {
+      document.querySelectorAll("button").forEach((btn) => {
+        btn.addEventListener("click", () => this.audio.playSfx("ui"));
+      });
+
       this.skipIntroBtn.addEventListener("click", () => this.skipIntro());
       this.enterMenuBtn.addEventListener("click", () => {
         this.audio.start();
@@ -799,12 +811,14 @@
         this.blockers.push(new TrafficBlocker(CONFIG.width * 0.64, CONFIG.height * 0.7, -155));
       }
       this.state = "PLAYING";
+      this.audio.setIntensity(!lvl.isTraining);
       this.pauseBtn.style.display = "inline-block";
       this.overlay.classList.add("hidden");
     }
 
     victory() {
       this.state = "VICTORY";
+      this.audio.setIntensity(false);
       this.pauseBtn.style.display = "none";
       if (this.selectedLevel + 1 > this.unlockedLevel && this.selectedLevel + 1 < LEVELS.length) {
         this.unlockedLevel = this.selectedLevel + 1;
@@ -819,6 +833,7 @@
 
     gameOver() {
       this.state = "GAME_OVER";
+      this.audio.setIntensity(false);
       this.pauseBtn.style.display = "none";
       this.overlayTitle.textContent = "MISSION FAILED";
       this.gameOverSummary.textContent = `Final Score: ${Math.floor(this.score)} | Deliveries: ${this.deliveries}`;
