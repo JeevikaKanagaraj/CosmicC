@@ -33,35 +33,159 @@
     }
   }
 
-  class Starfield {
-    constructor(count, width, height) {
+  class SpaceEnvironment {
+    constructor(width, height) {
       this.width = width;
       this.height = height;
-      this.stars = Array.from({ length: count }, () => ({
-        x: Math.random() * width,
-        y: Math.random() * height,
-        size: Math.random() * 2 + 0.6,
-        speed: Math.random() * 55 + 20,
-        alpha: Math.random() * 0.6 + 0.3,
-      }));
+
+      // 3-layer parallax starfield
+      const layers = [
+        { count: 55, speedMin: 10, speedMax: 22, sizeMax: 1.1, alpha: 0.35 },
+        { count: 35, speedMin: 28, speedMax: 48, sizeMax: 1.7, alpha: 0.6 },
+        { count: 18, speedMin: 55, speedMax: 85, sizeMax: 2.3, alpha: 0.85 },
+      ];
+      const tints = ["226, 232, 240", "34, 211, 238", "251, 191, 36"];
+      this.stars = [];
+      for (const layer of layers) {
+        for (let i = 0; i < layer.count; i++) {
+          this.stars.push({
+            x: Math.random() * width,
+            y: Math.random() * height,
+            size: Math.random() * layer.sizeMax + 0.5,
+            speed: Math.random() * (layer.speedMax - layer.speedMin) + layer.speedMin,
+            alpha: layer.alpha,
+            tint: tints[Math.random() < 0.78 ? 0 : Math.random() < 0.6 ? 1 : 2],
+            twinklePhase: Math.random() * Math.PI * 2,
+          });
+        }
+      }
+
+      // Distant planets (very slow parallax)
+      this.planets = [
+        {
+          x: width * 0.76,
+          y: height * 0.28,
+          radius: 54,
+          speed: 5,
+          coreColor: "#4c1d95",
+          rimColor: "#22d3ee",
+          hasRing: true,
+        },
+        {
+          x: width * 0.24,
+          y: height * 0.76,
+          radius: 28,
+          speed: 8,
+          coreColor: "#1e3a8a",
+          rimColor: "#38bdf8",
+          hasRing: false,
+        },
+      ];
+
+      // Distant orbital stations (mid-slow parallax)
+      this.stations = [
+        { x: width * 0.38, y: height * 0.22, speed: 14, angle: 0.2, scale: 0.9 },
+        { x: width * 0.86, y: height * 0.72, speed: 18, angle: -0.3, scale: 0.7 },
+      ];
     }
 
     update(dt) {
       for (const s of this.stars) {
         s.x -= s.speed * dt;
-        if (s.x < 0) {
-          s.x = this.width;
+        s.twinklePhase += dt * 2.2;
+        if (s.x < -4) {
+          s.x = this.width + 4;
           s.y = Math.random() * this.height;
+        }
+      }
+
+      for (const p of this.planets) {
+        p.x -= p.speed * dt;
+        if (p.x < -p.radius * 2.2) {
+          p.x = this.width + p.radius * 2.2;
+        }
+      }
+
+      for (const st of this.stations) {
+        st.x -= st.speed * dt;
+        st.angle += dt * 0.18;
+        if (st.x < -80) {
+          st.x = this.width + 80;
+          st.y = Math.random() * (this.height * 0.7) + this.height * 0.15;
         }
       }
     }
 
     draw(ctx) {
+      // Stars
       for (const s of this.stars) {
-        ctx.fillStyle = `rgba(226, 232, 240, ${s.alpha})`;
+        const twinkle = 0.75 + 0.25 * Math.sin(s.twinklePhase);
+        ctx.fillStyle = `rgba(${s.tint}, ${(s.alpha * twinkle).toFixed(3)})`;
         ctx.beginPath();
         ctx.arc(s.x, s.y, s.size, 0, Math.PI * 2);
         ctx.fill();
+      }
+
+      // Distant planets
+      for (const p of this.planets) {
+        ctx.save();
+        ctx.globalAlpha = 0.45;
+        const grad = ctx.createRadialGradient(
+          p.x - p.radius * 0.35,
+          p.y - p.radius * 0.35,
+          p.radius * 0.15,
+          p.x,
+          p.y,
+          p.radius
+        );
+        grad.addColorStop(0, p.rimColor);
+        grad.addColorStop(0.55, p.coreColor);
+        grad.addColorStop(1, "#06091a");
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+        ctx.fill();
+
+        if (p.hasRing) {
+          ctx.strokeStyle = "rgba(34, 211, 238, 0.35)";
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.ellipse(p.x, p.y, p.radius * 1.7, p.radius * 0.38, -0.22, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      // Orbital stations
+      for (const st of this.stations) {
+        ctx.save();
+        ctx.translate(st.x, st.y);
+        ctx.scale(st.scale, st.scale);
+        ctx.rotate(st.angle);
+        ctx.globalAlpha = 0.42;
+
+        // Central hub
+        ctx.strokeStyle = "#38bdf8";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(0, 0, 12, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // Solar / comms arms
+        ctx.strokeStyle = "#94a3b8";
+        ctx.beginPath();
+        ctx.moveTo(-28, 0);
+        ctx.lineTo(28, 0);
+        ctx.moveTo(0, -20);
+        ctx.lineTo(0, 20);
+        ctx.stroke();
+
+        // Amber beacon
+        ctx.fillStyle = "#fbbf24";
+        ctx.beginPath();
+        ctx.arc(0, 0, 3, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
       }
     }
   }
@@ -225,7 +349,7 @@
       this.shieldEl = document.getElementById("shield");
 
       this.input = new InputHandler();
-      this.starfield = new Starfield(CONFIG.starCount, CONFIG.width, CONFIG.height);
+      this.spaceEnv = new SpaceEnvironment(CONFIG.width, CONFIG.height);
 
       this.state = "MENU";
       this.lastTime = 0;
@@ -277,7 +401,7 @@
     }
 
     update(dt) {
-      this.starfield.update(dt);
+      this.spaceEnv.update(dt);
       if (this.state !== "PLAYING") return;
 
       this.score += dt * 10;
@@ -356,7 +480,7 @@
       ctx.fillStyle = nebula;
       ctx.fillRect(0, 0, CONFIG.width, CONFIG.height);
 
-      this.starfield.draw(ctx);
+      this.spaceEnv.draw(ctx);
       if (this.state === "PLAYING") {
         for (const c of this.cargos) c.draw(ctx);
         for (const a of this.asteroids) a.draw(ctx);
