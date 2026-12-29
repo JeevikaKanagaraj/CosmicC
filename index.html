@@ -30,10 +30,13 @@
       <canvas id="gameCanvas" width="900" height="560" aria-label="Cosmic Courier Game Canvas"></canvas>
 
       <section id="overlay" class="overlay">
-        <h1 id="overlayTitle">COSMIC COURIER</h1>
-        <p id="overlaySubtitle">Pilot your ship, collect cargo pods, and dodge asteroids.</p>
-        <p class="controls-hint">Move: WASD / Arrow Keys &bull; Boost: Space</p>
-        <button id="startBtn" type="button">Launch Mission</button>
+        <h1 id="overlayTitle" class="logo-animate">COSMIC COURIER</h1>
+        <p id="introDialogue" class="dialogue-box"></p>
+        <p id="overlaySubtitle" class="controls-hint">Move: WASD / Arrow Keys &bull; Boost: Space</p>
+        <div class="overlay-actions">
+          <button id="skipIntroBtn" class="btn-secondary" type="button">Skip Intro</button>
+          <button id="startBtn" type="button">Let's Start</button>
+        </div>
       </section>
     </div>
   </main>

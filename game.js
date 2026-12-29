@@ -14,6 +14,40 @@
     invulnerableDuration: 1.4,
   };
 
+  class AmbientAudio {
+    constructor() {
+      this.ctx = null;
+      this.running = false;
+    }
+
+    start() {
+      if (this.running) return;
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+
+      this.ctx = new AudioCtx();
+      this.running = true;
+
+      const master = this.ctx.createGain();
+      master.gain.value = 0.06;
+      master.connect(this.ctx.destination);
+
+      const filter = this.ctx.createBiquadFilter();
+      filter.type = "lowpass";
+      filter.frequency.value = 420;
+      filter.connect(master);
+
+      const freqs = [110, 164.81, 220, 277.18];
+      freqs.forEach((f, idx) => {
+        const osc = this.ctx.createOscillator();
+        osc.type = idx % 2 === 0 ? "sine" : "triangle";
+        osc.frequency.value = f;
+        osc.connect(filter);
+        osc.start();
+      });
+    }
+  }
+
   class InputHandler {
     constructor() {
       this.keys = new Set();
@@ -342,7 +376,9 @@
       this.ctx = this.canvas.getContext("2d");
       this.overlay = document.getElementById("overlay");
       this.overlayTitle = document.getElementById("overlayTitle");
+      this.introDialogue = document.getElementById("introDialogue");
       this.overlaySubtitle = document.getElementById("overlaySubtitle");
+      this.skipIntroBtn = document.getElementById("skipIntroBtn");
       this.startBtn = document.getElementById("startBtn");
       this.scoreEl = document.getElementById("score");
       this.deliveriesEl = document.getElementById("deliveries");
@@ -350,12 +386,23 @@
 
       this.input = new InputHandler();
       this.spaceEnv = new SpaceEnvironment(CONFIG.width, CONFIG.height);
+      this.audio = new AmbientAudio();
 
-      this.state = "MENU";
+      this.introText =
+        "Welcome aboard, Courier. Your mission: pilot the starfighter through the asteroid belt, collect golden cargo pods, and keep your shields intact.";
+      this.introCharIndex = 0;
+      this.introTypingTimer = 0;
+      this.introShipX = -40;
+
+      this.state = "INTRO";
       this.lastTime = 0;
       this.resetEntities();
 
-      this.startBtn.addEventListener("click", () => this.start());
+      this.skipIntroBtn.addEventListener("click", () => this.skipIntro());
+      this.startBtn.addEventListener("click", () => {
+        this.audio.start();
+        this.start();
+      });
       requestAnimationFrame((t) => this.loop(t));
     }
 
@@ -371,6 +418,14 @@
       this.updateHud();
     }
 
+    skipIntro() {
+      this.audio.start();
+      this.introCharIndex = this.introText.length;
+      this.introDialogue.textContent = this.introText;
+      this.introShipX = 140;
+      this.skipIntroBtn.style.display = "none";
+    }
+
     start() {
       this.resetEntities();
       this.state = "PLAYING";
@@ -380,7 +435,8 @@
     gameOver() {
       this.state = "GAME_OVER";
       this.overlayTitle.textContent = "MISSION FAILED";
-      this.overlaySubtitle.textContent = `Final Score: ${Math.floor(this.score)} | Deliveries: ${this.deliveries}`;
+      this.introDialogue.textContent = `Final Score: ${Math.floor(this.score)} | Deliveries: ${this.deliveries}`;
+      this.skipIntroBtn.style.display = "none";
       this.startBtn.textContent = "Fly Again";
       this.overlay.classList.remove("hidden");
     }
@@ -402,6 +458,23 @@
 
     update(dt) {
       this.spaceEnv.update(dt);
+      if (this.state === "INTRO") {
+        this.introShipX += (140 - this.introShipX) * Math.min(1, dt * 2.4);
+        this.player.x = this.introShipX;
+        this.player.y = CONFIG.height * 0.5 + Math.sin(this.lastTime * 0.003) * 8;
+
+        if (this.introCharIndex < this.introText.length) {
+          this.introTypingTimer += dt;
+          if (this.introTypingTimer >= 0.028) {
+            this.introTypingTimer = 0;
+            this.introCharIndex += 1;
+            this.introDialogue.textContent = this.introText.slice(0, this.introCharIndex);
+          }
+        } else {
+          this.skipIntroBtn.style.display = "none";
+        }
+        return;
+      }
       if (this.state !== "PLAYING") return;
 
       this.score += dt * 10;
@@ -481,7 +554,9 @@
       ctx.fillRect(0, 0, CONFIG.width, CONFIG.height);
 
       this.spaceEnv.draw(ctx);
-      if (this.state === "PLAYING") {
+      if (this.state === "INTRO") {
+        this.player.draw(ctx);
+      } else if (this.state === "PLAYING") {
         for (const c of this.cargos) c.draw(ctx);
         for (const a of this.asteroids) a.draw(ctx);
         this.player.draw(ctx);
