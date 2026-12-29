@@ -340,7 +340,20 @@
 
     draw() {
       const ctx = this.ctx;
-      ctx.fillStyle = "#030712";
+      ctx.fillStyle = "#06091a";
+      ctx.fillRect(0, 0, CONFIG.width, CONFIG.height);
+
+      const nebula = ctx.createRadialGradient(
+        CONFIG.width * 0.72,
+        CONFIG.height * 0.3,
+        20,
+        CONFIG.width * 0.72,
+        CONFIG.height * 0.3,
+        360
+      );
+      nebula.addColorStop(0, "rgba(124, 58, 237, 0.16)");
+      nebula.addColorStop(1, "rgba(6, 9, 26, 0)");
+      ctx.fillStyle = nebula;
       ctx.fillRect(0, 0, CONFIG.width, CONFIG.height);
 
       this.starfield.draw(ctx);
