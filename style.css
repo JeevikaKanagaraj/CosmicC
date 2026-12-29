@@ -266,6 +266,12 @@ canvas {
   box-shadow: 0 0 18px rgba(34, 211, 238, 0.2);
 }
 
+.level-card.locked {
+  opacity: 0.45;
+  cursor: not-allowed;
+  filter: grayscale(0.5);
+}
+
 .settings-list {
   width: 100%;
   display: flex;

@@ -638,6 +638,7 @@
       this.input = new InputHandler();
       this.spaceEnv = new SpaceEnvironment(CONFIG.width, CONFIG.height);
       this.audio = new AmbientAudio();
+      this.unlockedLevel = Number(localStorage.getItem("cosmicCourier_unlockedLevel") || 0);
       this.selectedLevel = 0;
 
       this.introText =
@@ -650,6 +651,7 @@
       this.lastTime = 0;
       this.resetEntities();
       this.bindMenuEvents();
+      this.refreshLevelCards();
 
       requestAnimationFrame((t) => this.loop(t));
     }
@@ -694,15 +696,26 @@
 
       document.querySelectorAll(".level-card").forEach((card) => {
         card.addEventListener("click", () => {
+          const lvlIdx = Number(card.dataset.level);
+          if (lvlIdx > this.unlockedLevel) return;
           document.querySelectorAll(".level-card").forEach((c) => c.classList.remove("active"));
           card.classList.add("active");
-          this.selectedLevel = Number(card.dataset.level);
+          this.selectedLevel = lvlIdx;
           this.selectedLevelLabel.textContent = LEVELS[this.selectedLevel].name;
         });
       });
 
       this.musicToggle.addEventListener("change", (e) => {
         this.audio.setEnabled(e.target.checked);
+      });
+    }
+
+    refreshLevelCards() {
+      document.querySelectorAll(".level-card").forEach((card) => {
+        const lvlIdx = Number(card.dataset.level);
+        const locked = lvlIdx > this.unlockedLevel;
+        card.disabled = locked;
+        card.classList.toggle("locked", locked);
       });
     }
 
@@ -755,6 +768,11 @@
 
     victory() {
       this.state = "VICTORY";
+      if (this.selectedLevel + 1 > this.unlockedLevel && this.selectedLevel + 1 < LEVELS.length) {
+        this.unlockedLevel = this.selectedLevel + 1;
+        localStorage.setItem("cosmicCourier_unlockedLevel", String(this.unlockedLevel));
+        this.refreshLevelCards();
+      }
       this.overlayTitle.textContent = "MISSION COMPLETE!";
       this.victorySummary.textContent = `Training Complete! Score: ${Math.floor(this.score)} | Deliveries: ${this.deliveries}`;
       this.showPanel("victory");
