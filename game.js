@@ -63,6 +63,30 @@
         this.start();
       }
     }
+
+    playSfx(type) {
+      if (!this.enabled || !this.ctx) return;
+      const now = this.ctx.currentTime;
+      const notes =
+        type === "pickup"
+          ? [523.25, 659.25]
+          : type === "delivery"
+          ? [523.25, 659.25, 783.99]
+          : [130, 90];
+
+      notes.forEach((freq, idx) => {
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = type === "hit" ? "sawtooth" : "sine";
+        osc.frequency.setValueAtTime(freq, now + idx * 0.07);
+        gain.gain.setValueAtTime(0.08, now + idx * 0.07);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.07 + 0.18);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now + idx * 0.07);
+        osc.stop(now + idx * 0.07 + 0.19);
+      });
+    }
   }
 
   class InputHandler {
@@ -492,6 +516,55 @@
     }
   }
 
+  class ParticleSystem {
+    constructor() {
+      this.particles = [];
+    }
+
+    burst(x, y, color, count = 18) {
+      for (let i = 0; i < count; i++) {
+        const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.4;
+        const speed = 60 + Math.random() * 140;
+        this.particles.push({
+          x,
+          y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          size: Math.random() * 3 + 1.5,
+          color,
+          life: 0.65 + Math.random() * 0.3,
+          maxLife: 0.95,
+        });
+      }
+    }
+
+    update(dt) {
+      for (let i = this.particles.length - 1; i >= 0; i--) {
+        const p = this.particles[i];
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.vx *= 0.96;
+        p.vy *= 0.96;
+        p.life -= dt;
+        if (p.life <= 0) {
+          this.particles.splice(i, 1);
+        }
+      }
+    }
+
+    draw(ctx) {
+      for (const p of this.particles) {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+  }
+
   class Game {
     constructor() {
       this.canvas = document.getElementById("gameCanvas");
@@ -585,6 +658,7 @@
       this.asteroids = [];
       this.cargos = [];
       this.effects = [];
+      this.particles = new ParticleSystem();
       this.destination = null;
       this.asteroidTimer = 0;
       this.cargoTimer = 1.5;
@@ -683,6 +757,8 @@
           this.asteroids.splice(i, 1);
           this.shield -= 1;
           this.player.invulnTimer = CONFIG.invulnerableDuration;
+          this.particles.burst(this.player.x, this.player.y, "#f43f5e", 16);
+          this.audio.playSfx("hit");
           if (this.shield <= 0) {
             this.updateHud();
             this.gameOver();
@@ -703,6 +779,8 @@
           this.player.carrying = true;
           this.destination = new DestinationZone(CONFIG.width, CONFIG.height);
           this.effects.push(new FeedbackEffect(c.x, c.y, "CARGO PICKED UP!", "#fbbf24"));
+          this.particles.burst(c.x, c.y, "#fbbf24", 16);
+          this.audio.playSfx("pickup");
         }
       }
 
@@ -713,9 +791,13 @@
           this.deliveries += 1;
           this.score += 150;
           this.effects.push(new FeedbackEffect(this.destination.x, this.destination.y, "+150 DELIVERED!", "#22d3ee"));
+          this.particles.burst(this.destination.x, this.destination.y, "#22d3ee", 26);
+          this.audio.playSfx("delivery");
           this.destination = null;
         }
       }
+
+      this.particles.update(dt);
 
       for (let i = this.effects.length - 1; i >= 0; i--) {
         this.effects[i].update(dt);
@@ -760,6 +842,7 @@
         for (const c of this.cargos) c.draw(ctx);
         for (const a of this.asteroids) a.draw(ctx);
         this.player.draw(ctx);
+        this.particles.draw(ctx);
         for (const e of this.effects) e.draw(ctx);
       }
     }
