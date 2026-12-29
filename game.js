@@ -15,9 +15,9 @@
   };
 
   const LEVELS = [
-    { name: "Level 1: First Delivery", isTraining: true, targetDeliveries: 2, asteroidInterval: 999, speedMult: 0, cargoInterval: 999 },
-    { name: "Sector 2: Asteroid Belt", isTraining: false, asteroidInterval: 0.85, speedMult: 1.25, cargoInterval: 2.7 },
-    { name: "Sector 3: Hyperion Core", isTraining: false, asteroidInterval: 0.65, speedMult: 1.5, cargoInterval: 2.4 },
+    { name: "Level 1: First Delivery", isTraining: true, targetDeliveries: 2, asteroidInterval: 999, speedMult: 0, cargoInterval: 999, hasTraffic: false },
+    { name: "Level 2: Cosmic Traffic", isTraining: false, asteroidInterval: 0.78, speedMult: 1.3, cargoInterval: 2.5, hasTraffic: true },
+    { name: "Sector 3: Hyperion Core", isTraining: false, asteroidInterval: 0.62, speedMult: 1.5, cargoInterval: 2.3, hasTraffic: true },
   ];
 
   class AmbientAudio {
@@ -370,6 +370,48 @@
     }
   }
 
+  class TrafficBlocker {
+    constructor(x, y, vy, width = 26, height = 74) {
+      this.x = x;
+      this.y = y;
+      this.vy = vy;
+      this.w = width;
+      this.h = height;
+      this.radius = 22;
+    }
+
+    update(dt, boundsHeight) {
+      this.y += this.vy * dt;
+      if (this.y < this.h / 2 + 16) {
+        this.y = this.h / 2 + 16;
+        this.vy = Math.abs(this.vy);
+      } else if (this.y > boundsHeight - this.h / 2 - 16) {
+        this.y = boundsHeight - this.h / 2 - 16;
+        this.vy = -Math.abs(this.vy);
+      }
+    }
+
+    draw(ctx) {
+      ctx.save();
+      ctx.translate(this.x, this.y);
+      ctx.fillStyle = "#1e293b";
+      ctx.strokeStyle = "#f43f5e";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(-this.w / 2, -this.h / 2, this.w, this.h, 6);
+      ctx.fill();
+      ctx.stroke();
+
+      // Warning beacon lights
+      ctx.fillStyle = "#f43f5e";
+      ctx.beginPath();
+      ctx.arc(0, -this.h / 2 + 10, 3.5, 0, Math.PI * 2);
+      ctx.arc(0, this.h / 2 - 10, 3.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
   class Asteroid {
     constructor(width, height) {
       this.radius = Math.random() * 18 + 14;
@@ -673,6 +715,7 @@
     resetEntities() {
       this.player = new Player(110, CONFIG.height / 2);
       this.asteroids = [];
+      this.blockers = [];
       this.cargos = [];
       this.effects = [];
       this.particles = new ParticleSystem();
@@ -702,6 +745,9 @@
         pod.y = CONFIG.height * 0.5;
         pod.speed = 0;
         this.cargos.push(pod);
+      } else if (lvl.hasTraffic) {
+        this.blockers.push(new TrafficBlocker(CONFIG.width * 0.36, CONFIG.height * 0.3, 130));
+        this.blockers.push(new TrafficBlocker(CONFIG.width * 0.64, CONFIG.height * 0.7, -155));
       }
       this.state = "PLAYING";
       this.overlay.classList.add("hidden");
@@ -778,6 +824,21 @@
         if (this.cargoTimer >= lvl.cargoInterval) {
           this.cargoTimer = 0;
           this.cargos.push(new CargoPod(CONFIG.width, CONFIG.height));
+        }
+      }
+
+      for (const b of this.blockers) {
+        b.update(dt, CONFIG.height);
+        if (this.player.invulnTimer <= 0 && this.circlesCollide(this.player, b)) {
+          this.shield -= 1;
+          this.player.invulnTimer = CONFIG.invulnerableDuration;
+          this.particles.burst(this.player.x, this.player.y, "#f43f5e", 16);
+          this.audio.playSfx("hit");
+          if (this.shield <= 0) {
+            this.updateHud();
+            this.gameOver();
+            return;
+          }
         }
       }
 
@@ -887,6 +948,7 @@
       } else if (this.state === "PLAYING") {
         if (this.destination) this.destination.draw(ctx);
         for (const c of this.cargos) c.draw(ctx);
+        for (const b of this.blockers) b.draw(ctx);
         for (const a of this.asteroids) a.draw(ctx);
         this.player.draw(ctx);
         this.particles.draw(ctx);
