@@ -297,6 +297,12 @@ canvas {
   cursor: pointer;
 }
 
+.setting-row input[type="range"] {
+  width: 140px;
+  accent-color: var(--cyan);
+  cursor: pointer;
+}
+
 .instructions-list {
   list-style: none;
   text-align: left;

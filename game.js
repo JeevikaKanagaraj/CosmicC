@@ -26,11 +26,16 @@
       this.master = null;
       this.filter = null;
       this.running = false;
-      this.enabled = true;
+      this.musicVolume = 0.6;
+      this.sfxVolume = 0.8;
+      this.muted = false;
     }
 
     start() {
-      if (!this.enabled || this.running) return;
+      if (this.running) {
+        if (this.ctx && this.ctx.state === "suspended") this.ctx.resume();
+        return;
+      }
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
       if (!AudioCtx) return;
 
@@ -38,7 +43,7 @@
       this.running = true;
 
       this.master = this.ctx.createGain();
-      this.master.gain.value = 0.06;
+      this.applyVolumes();
       this.master.connect(this.ctx.destination);
 
       this.filter = this.ctx.createBiquadFilter();
@@ -56,22 +61,26 @@
       });
     }
 
+    applyVolumes() {
+      if (!this.master) return;
+      this.master.gain.value = this.muted ? 0 : this.musicVolume * 0.1;
+    }
+
+    setSettings({ musicVolume, sfxVolume, muted }) {
+      this.musicVolume = musicVolume;
+      this.sfxVolume = sfxVolume;
+      this.muted = muted;
+      this.applyVolumes();
+    }
+
     setIntensity(intense) {
       if (!this.filter || !this.ctx) return;
       this.filter.frequency.setTargetAtTime(intense ? 780 : 420, this.ctx.currentTime, 0.4);
     }
 
-    setEnabled(enabled) {
-      this.enabled = enabled;
-      if (this.master) {
-        this.master.gain.value = enabled ? 0.06 : 0;
-      } else if (enabled) {
-        this.start();
-      }
-    }
-
     playSfx(type) {
-      if (!this.enabled || !this.ctx) return;
+      if (this.muted || this.sfxVolume <= 0 || !this.ctx) return;
+      if (this.ctx.state === "suspended") this.ctx.resume();
       const now = this.ctx.currentTime;
       const notes =
         type === "pickup"
@@ -82,12 +91,13 @@
           ? [660]
           : [130, 90];
 
+      const vol = (type === "ui" ? 0.05 : 0.1) * this.sfxVolume;
       notes.forEach((freq, idx) => {
         const osc = this.ctx.createOscillator();
         const gain = this.ctx.createGain();
         osc.type = type === "hit" ? "sawtooth" : "sine";
         osc.frequency.setValueAtTime(freq, now + idx * 0.07);
-        gain.gain.setValueAtTime(type === "ui" ? 0.04 : 0.08, now + idx * 0.07);
+        gain.gain.setValueAtTime(vol, now + idx * 0.07);
         gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.07 + (type === "ui" ? 0.07 : 0.18));
         osc.connect(gain);
         gain.connect(this.ctx.destination);
@@ -628,7 +638,10 @@
       this.gameOverSummary = document.getElementById("gameOverSummary");
       this.victorySummary = document.getElementById("victorySummary");
       this.pauseBtn = document.getElementById("pauseBtn");
-      this.musicToggle = document.getElementById("musicToggle");
+      this.musicVolumeEl = document.getElementById("musicVolume");
+      this.sfxVolumeEl = document.getElementById("sfxVolume");
+      this.muteToggleEl = document.getElementById("muteToggle");
+      this.fullscreenBtn = document.getElementById("fullscreenBtn");
       this.scoreEl = document.getElementById("score");
       this.timerEl = document.getElementById("timerDisplay");
       this.deliveriesEl = document.getElementById("deliveries");
@@ -661,6 +674,7 @@
       this.state = "INTRO";
       this.lastTime = 0;
       this.resetEntities();
+      this.loadSettings();
       this.bindMenuEvents();
       this.refreshLevelCards();
 
@@ -720,8 +734,26 @@
         });
       });
 
-      this.musicToggle.addEventListener("change", (e) => {
-        this.audio.setEnabled(e.target.checked);
+      const updateAudioSettings = () => {
+        const settings = {
+          musicVolume: Number(this.musicVolumeEl.value) / 100,
+          sfxVolume: Number(this.sfxVolumeEl.value) / 100,
+          muted: this.muteToggleEl.checked,
+        };
+        this.audio.setSettings(settings);
+        localStorage.setItem("cosmicCourier_settings", JSON.stringify(settings));
+      };
+      this.musicVolumeEl.addEventListener("input", updateAudioSettings);
+      this.sfxVolumeEl.addEventListener("input", updateAudioSettings);
+      this.muteToggleEl.addEventListener("change", updateAudioSettings);
+
+      this.fullscreenBtn.addEventListener("click", () => {
+        const shell = document.querySelector(".game-shell");
+        if (!document.fullscreenElement) {
+          shell.requestFullscreen?.().catch(() => {});
+        } else {
+          document.exitFullscreen?.().catch(() => {});
+        }
       });
 
       this.pauseBtn.addEventListener("click", () => this.togglePause());
@@ -755,6 +787,18 @@
         this.overlayTitle.textContent = "COSMIC COURIER";
         this.overlay.classList.add("hidden");
       }
+    }
+
+    loadSettings() {
+      try {
+        const saved = JSON.parse(localStorage.getItem("cosmicCourier_settings") || "null");
+        if (saved) {
+          this.musicVolumeEl.value = Math.round((saved.musicVolume ?? 0.6) * 100);
+          this.sfxVolumeEl.value = Math.round((saved.sfxVolume ?? 0.8) * 100);
+          this.muteToggleEl.checked = Boolean(saved.muted);
+          this.audio.setSettings(saved);
+        }
+      } catch (_) {}
     }
 
     refreshLevelCards() {

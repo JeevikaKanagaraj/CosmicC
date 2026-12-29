@@ -81,9 +81,21 @@
           <h2 class="panel-heading">Settings</h2>
           <div class="settings-list">
             <label class="setting-row">
-              <span>Ambient Music</span>
-              <input id="musicToggle" type="checkbox" checked />
+              <span>Music Volume</span>
+              <input id="musicVolume" type="range" min="0" max="100" value="60" />
             </label>
+            <label class="setting-row">
+              <span>SFX Volume</span>
+              <input id="sfxVolume" type="range" min="0" max="100" value="80" />
+            </label>
+            <label class="setting-row">
+              <span>Mute All</span>
+              <input id="muteToggle" type="checkbox" />
+            </label>
+            <div class="setting-row">
+              <span>Fullscreen</span>
+              <button id="fullscreenBtn" class="btn-secondary" type="button" style="margin-top:0;padding:6px 14px;font-size:0.82rem;">Toggle</button>
+            </div>
           </div>
           <button class="btn-secondary back-btn" type="button">Back</button>
         </div>
