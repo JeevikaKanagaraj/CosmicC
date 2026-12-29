@@ -15,9 +15,9 @@
   };
 
   const LEVELS = [
-    { name: "Level 1: First Delivery", isTraining: true, targetDeliveries: 2, asteroidInterval: 999, speedMult: 0, cargoInterval: 999, hasTraffic: false },
-    { name: "Level 2: Cosmic Traffic", isTraining: false, asteroidInterval: 0.78, speedMult: 1.3, cargoInterval: 2.5, hasTraffic: true },
-    { name: "Sector 3: Hyperion Core", isTraining: false, asteroidInterval: 0.62, speedMult: 1.5, cargoInterval: 2.3, hasTraffic: true },
+    { name: "Level 1: First Delivery", isTraining: true, targetDeliveries: 2, timeLimit: 0, asteroidInterval: 999, speedMult: 0, cargoInterval: 999, hasTraffic: false },
+    { name: "Level 2: Cosmic Traffic", isTraining: false, timeLimit: 60, asteroidInterval: 0.78, speedMult: 1.3, cargoInterval: 2.5, hasTraffic: true },
+    { name: "Sector 3: Hyperion Core", isTraining: false, timeLimit: 50, asteroidInterval: 0.62, speedMult: 1.5, cargoInterval: 2.3, hasTraffic: true },
   ];
 
   class AmbientAudio {
@@ -621,6 +621,7 @@
       this.victorySummary = document.getElementById("victorySummary");
       this.musicToggle = document.getElementById("musicToggle");
       this.scoreEl = document.getElementById("score");
+      this.timerEl = document.getElementById("timerDisplay");
       this.deliveriesEl = document.getElementById("deliveries");
       this.cargoStatusEl = document.getElementById("cargoStatus");
       this.shieldEl = document.getElementById("shield");
@@ -738,6 +739,7 @@
       this.score = 0;
       this.deliveries = 0;
       this.shield = CONFIG.startingShield;
+      this.timeLeft = LEVELS[this.selectedLevel || 0].timeLimit;
       this.updateHud();
     }
 
@@ -789,6 +791,14 @@
 
     updateHud() {
       this.scoreEl.textContent = Math.floor(this.score);
+      if (LEVELS[this.selectedLevel].timeLimit > 0) {
+        const secs = Math.max(0, Math.ceil(this.timeLeft));
+        this.timerEl.textContent = `${secs}s`;
+        this.timerEl.style.color = secs <= 10 ? "#f43f5e" : "#f1f5f9";
+      } else {
+        this.timerEl.textContent = "∞";
+        this.timerEl.style.color = "#22d3ee";
+      }
       this.deliveriesEl.textContent = this.deliveries;
       this.cargoStatusEl.textContent = this.player.carrying ? "CARRYING" : "EMPTY";
       this.cargoStatusEl.style.color = this.player.carrying ? "#fbbf24" : "#f1f5f9";
@@ -829,6 +839,15 @@
       this.player.update(dt, this.input, CONFIG);
 
       const lvl = LEVELS[this.selectedLevel];
+      if (lvl.timeLimit > 0) {
+        this.timeLeft -= dt;
+        if (this.timeLeft <= 0) {
+          this.timeLeft = 0;
+          this.updateHud();
+          this.gameOver();
+          return;
+        }
+      }
       if (!lvl.isTraining) {
         this.asteroidTimer += dt;
         if (this.asteroidTimer >= lvl.asteroidInterval) {
@@ -977,22 +996,31 @@
           const objText = this.player.carrying
             ? `OBJECTIVE (${this.deliveries}/${target}): Deliver cargo to the cyan DROP ZONE`
             : `OBJECTIVE (${this.deliveries}/${target}): Collect the golden Cargo Pod (WASD / Arrows)`;
-          ctx.save();
-          ctx.fillStyle = "rgba(11, 17, 40, 0.82)";
-          ctx.strokeStyle = "rgba(34, 211, 238, 0.4)";
-          ctx.lineWidth = 1.5;
-          ctx.beginPath();
-          ctx.roundRect(CONFIG.width / 2 - 270, 14, 540, 34, 8);
-          ctx.fill();
-          ctx.stroke();
-
-          ctx.fillStyle = "#f1f5f9";
-          ctx.font = "600 13px system-ui, sans-serif";
-          ctx.textAlign = "center";
-          ctx.fillText(objText, CONFIG.width / 2, 36);
-          ctx.restore();
+          this.drawObjectiveBanner(ctx, objText);
+        } else {
+          const objText = this.player.carrying
+            ? "OBJECTIVE: Deliver cargo to the cyan DROP ZONE before time runs out!"
+            : "OBJECTIVE: Collect golden Cargo Pods & dodge Cosmic Traffic!";
+          this.drawObjectiveBanner(ctx, objText);
         }
       }
+    }
+
+    drawObjectiveBanner(ctx, objText) {
+      ctx.save();
+      ctx.fillStyle = "rgba(11, 17, 40, 0.82)";
+      ctx.strokeStyle = "rgba(34, 211, 238, 0.4)";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.roundRect(CONFIG.width / 2 - 270, 14, 540, 34, 8);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = "#f1f5f9";
+      ctx.font = "600 13px system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(objText, CONFIG.width / 2, 36);
+      ctx.restore();
     }
   }
 
