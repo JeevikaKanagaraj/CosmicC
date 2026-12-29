@@ -29,6 +29,7 @@
           <svg class="icon icon-purple" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2L4 5v6.09c0 5.05 3.41 9.76 8 10.91 4.59-1.15 8-5.86 8-10.91V5l-8-3z"/></svg>
           SHIELD <strong id="shield">3</strong>
         </span>
+        <button id="pauseBtn" class="btn-secondary" type="button" style="margin-top:0;padding:6px 12px;font-size:0.8rem;display:none;">Pause</button>
       </div>
     </header>
 
@@ -111,6 +112,15 @@
             <button id="victoryNextBtn" type="button">Next Sector</button>
             <button id="victoryReplayBtn" class="btn-secondary" type="button">Replay</button>
             <button id="victoryMenuBtn" class="btn-secondary" type="button">Main Menu</button>
+          </div>
+        </div>
+
+        <div id="pausePanel" class="menu-panel hidden">
+          <h2 class="panel-heading">PAUSED</h2>
+          <div class="menu-stack">
+            <button id="resumeBtn" type="button">Resume</button>
+            <button id="pauseRestartBtn" class="btn-secondary" type="button">Restart</button>
+            <button id="pauseMenuBtn" class="btn-secondary" type="button">Main Menu</button>
           </div>
         </div>
       </section>

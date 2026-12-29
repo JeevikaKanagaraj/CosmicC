@@ -619,6 +619,7 @@
       this.selectedLevelLabel = document.getElementById("selectedLevelLabel");
       this.gameOverSummary = document.getElementById("gameOverSummary");
       this.victorySummary = document.getElementById("victorySummary");
+      this.pauseBtn = document.getElementById("pauseBtn");
       this.musicToggle = document.getElementById("musicToggle");
       this.scoreEl = document.getElementById("score");
       this.timerEl = document.getElementById("timerDisplay");
@@ -634,6 +635,7 @@
         instructions: document.getElementById("instructionsPanel"),
         gameOver: document.getElementById("gameOverPanel"),
         victory: document.getElementById("victoryPanel"),
+        pause: document.getElementById("pausePanel"),
       };
 
       this.input = new InputHandler();
@@ -709,6 +711,38 @@
       this.musicToggle.addEventListener("change", (e) => {
         this.audio.setEnabled(e.target.checked);
       });
+
+      this.pauseBtn.addEventListener("click", () => this.togglePause());
+      document.getElementById("resumeBtn").addEventListener("click", () => this.togglePause());
+      document.getElementById("pauseRestartBtn").addEventListener("click", () => {
+        this.overlayTitle.textContent = "COSMIC COURIER";
+        this.start();
+      });
+      document.getElementById("pauseMenuBtn").addEventListener("click", () => {
+        this.overlayTitle.textContent = "COSMIC COURIER";
+        this.state = "MENU";
+        this.pauseBtn.style.display = "none";
+        this.showPanel("menu");
+      });
+
+      window.addEventListener("keydown", (e) => {
+        if ((e.code === "Escape" || e.code === "KeyP") && (this.state === "PLAYING" || this.state === "PAUSED")) {
+          this.togglePause();
+        }
+      });
+    }
+
+    togglePause() {
+      if (this.state === "PLAYING") {
+        this.state = "PAUSED";
+        this.overlayTitle.textContent = "MISSION PAUSED";
+        this.showPanel("pause");
+        this.overlay.classList.remove("hidden");
+      } else if (this.state === "PAUSED") {
+        this.state = "PLAYING";
+        this.overlayTitle.textContent = "COSMIC COURIER";
+        this.overlay.classList.add("hidden");
+      }
     }
 
     refreshLevelCards() {
@@ -765,11 +799,13 @@
         this.blockers.push(new TrafficBlocker(CONFIG.width * 0.64, CONFIG.height * 0.7, -155));
       }
       this.state = "PLAYING";
+      this.pauseBtn.style.display = "inline-block";
       this.overlay.classList.add("hidden");
     }
 
     victory() {
       this.state = "VICTORY";
+      this.pauseBtn.style.display = "none";
       if (this.selectedLevel + 1 > this.unlockedLevel && this.selectedLevel + 1 < LEVELS.length) {
         this.unlockedLevel = this.selectedLevel + 1;
         localStorage.setItem("cosmicCourier_unlockedLevel", String(this.unlockedLevel));
@@ -783,6 +819,7 @@
 
     gameOver() {
       this.state = "GAME_OVER";
+      this.pauseBtn.style.display = "none";
       this.overlayTitle.textContent = "MISSION FAILED";
       this.gameOverSummary.textContent = `Final Score: ${Math.floor(this.score)} | Deliveries: ${this.deliveries}`;
       this.showPanel("gameOver");
@@ -982,7 +1019,7 @@
       this.spaceEnv.draw(ctx);
       if (this.state === "INTRO") {
         this.player.draw(ctx);
-      } else if (this.state === "PLAYING") {
+      } else if (this.state === "PLAYING" || this.state === "PAUSED") {
         if (this.destination) this.destination.draw(ctx);
         for (const c of this.cargos) c.draw(ctx);
         for (const b of this.blockers) b.draw(ctx);
