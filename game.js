@@ -15,7 +15,7 @@
   };
 
   const LEVELS = [
-    { name: "Level 1: First Delivery", isTraining: true, asteroidInterval: 999, speedMult: 0, cargoInterval: 999 },
+    { name: "Level 1: First Delivery", isTraining: true, targetDeliveries: 2, asteroidInterval: 999, speedMult: 0, cargoInterval: 999 },
     { name: "Sector 2: Asteroid Belt", isTraining: false, asteroidInterval: 0.85, speedMult: 1.25, cargoInterval: 2.7 },
     { name: "Sector 3: Hyperion Core", isTraining: false, asteroidInterval: 0.65, speedMult: 1.5, cargoInterval: 2.4 },
   ];
@@ -576,6 +576,7 @@
       this.enterMenuBtn = document.getElementById("enterMenuBtn");
       this.selectedLevelLabel = document.getElementById("selectedLevelLabel");
       this.gameOverSummary = document.getElementById("gameOverSummary");
+      this.victorySummary = document.getElementById("victorySummary");
       this.musicToggle = document.getElementById("musicToggle");
       this.scoreEl = document.getElementById("score");
       this.deliveriesEl = document.getElementById("deliveries");
@@ -589,6 +590,7 @@
         settings: document.getElementById("settingsPanel"),
         instructions: document.getElementById("instructionsPanel"),
         gameOver: document.getElementById("gameOverPanel"),
+        victory: document.getElementById("victoryPanel"),
       };
 
       this.input = new InputHandler();
@@ -624,6 +626,21 @@
       document.getElementById("instructionsBtn").addEventListener("click", () => this.showPanel("instructions"));
       document.getElementById("retryBtn").addEventListener("click", () => this.start());
       document.getElementById("gameOverMenuBtn").addEventListener("click", () => {
+        this.overlayTitle.textContent = "COSMIC COURIER";
+        this.state = "MENU";
+        this.showPanel("menu");
+      });
+      document.getElementById("victoryNextBtn").addEventListener("click", () => {
+        this.selectedLevel = Math.min(LEVELS.length - 1, this.selectedLevel + 1);
+        this.selectedLevelLabel.textContent = LEVELS[this.selectedLevel].name;
+        this.overlayTitle.textContent = "COSMIC COURIER";
+        this.start();
+      });
+      document.getElementById("victoryReplayBtn").addEventListener("click", () => {
+        this.overlayTitle.textContent = "COSMIC COURIER";
+        this.start();
+      });
+      document.getElementById("victoryMenuBtn").addEventListener("click", () => {
         this.overlayTitle.textContent = "COSMIC COURIER";
         this.state = "MENU";
         this.showPanel("menu");
@@ -688,6 +705,14 @@
       }
       this.state = "PLAYING";
       this.overlay.classList.add("hidden");
+    }
+
+    victory() {
+      this.state = "VICTORY";
+      this.overlayTitle.textContent = "MISSION COMPLETE!";
+      this.victorySummary.textContent = `Training Complete! Score: ${Math.floor(this.score)} | Deliveries: ${this.deliveries}`;
+      this.showPanel("victory");
+      this.overlay.classList.remove("hidden");
     }
 
     gameOver() {
@@ -805,6 +830,11 @@
           this.audio.playSfx("delivery");
           this.destination = null;
           if (lvl.isTraining) {
+            if (this.deliveries >= lvl.targetDeliveries) {
+              this.updateHud();
+              this.victory();
+              return;
+            }
             const nextPod = new CargoPod(CONFIG.width, CONFIG.height);
             nextPod.x = CONFIG.width * 0.42;
             nextPod.y = Math.random() * (CONFIG.height - 160) + 80;
@@ -863,11 +893,10 @@
         for (const e of this.effects) e.draw(ctx);
 
         if (LEVELS[this.selectedLevel].isTraining) {
+          const target = LEVELS[this.selectedLevel].targetDeliveries;
           const objText = this.player.carrying
-            ? "OBJECTIVE 2/2: Deliver the cargo pod to the cyan DROP ZONE"
-            : this.deliveries > 0
-            ? "GREAT JOB! Collect another pod or return to Main Menu for Sector 2"
-            : "OBJECTIVE 1/2: Use WASD / Arrow Keys to collect the golden Cargo Pod";
+            ? `OBJECTIVE (${this.deliveries}/${target}): Deliver cargo to the cyan DROP ZONE`
+            : `OBJECTIVE (${this.deliveries}/${target}): Collect the golden Cargo Pod (WASD / Arrows)`;
           ctx.save();
           ctx.fillStyle = "rgba(11, 17, 40, 0.82)";
           ctx.strokeStyle = "rgba(34, 211, 238, 0.4)";
