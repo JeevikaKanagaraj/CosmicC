@@ -480,13 +480,15 @@
 
     update(dt) {
       this.x -= this.speed * dt;
-      this.pulse += dt * 5;
+      this.pulse += dt * 4.5;
     }
 
     draw(ctx) {
       const glow = 2 + Math.sin(this.pulse) * 2;
+      const bobY = Math.sin(this.pulse * 0.8) * 4;
       ctx.save();
-      ctx.translate(this.x, this.y);
+      ctx.translate(this.x, this.y + bobY);
+      ctx.rotate(Math.sin(this.pulse * 0.5) * 0.14);
       ctx.fillStyle = "#fbbf24";
       ctx.strokeStyle = "#fef3c7";
       ctx.lineWidth = 2;
@@ -933,6 +935,14 @@
 
       this.score += dt * 10;
       this.player.update(dt, this.input, CONFIG);
+      if (this.player.thrusting && Math.random() < (this.player.boosting ? 0.65 : 0.3)) {
+        this.particles.burst(
+          this.player.x - Math.cos(this.player.angle) * 18,
+          this.player.y - Math.sin(this.player.angle) * 18,
+          this.player.boosting ? "#fbbf24" : "#22d3ee",
+          1
+        );
+      }
 
       const lvl = LEVELS[this.selectedLevel];
       if (lvl.timeLimit > 0) {

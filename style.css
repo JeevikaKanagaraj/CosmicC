@@ -199,6 +199,12 @@ canvas {
   align-items: center;
   gap: 12px;
   width: min(460px, 100%);
+  animation: panelFadeIn 0.22s ease-out both;
+}
+
+@keyframes panelFadeIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 
 .menu-panel.hidden {
