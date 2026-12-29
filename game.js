@@ -77,6 +77,9 @@
       window.addEventListener("keyup", (e) => {
         this.keys.delete(e.code);
       });
+      window.addEventListener("blur", () => {
+        this.keys.clear();
+      });
     }
 
     isDown(code) {
@@ -245,9 +248,13 @@
     constructor(x, y) {
       this.x = x;
       this.y = y;
+      this.vx = 0;
+      this.vy = 0;
+      this.angle = 0;
       this.radius = CONFIG.playerRadius;
       this.invulnTimer = 0;
       this.boosting = false;
+      this.thrusting = false;
     }
 
     update(dt, input, bounds) {
@@ -258,6 +265,7 @@
       if (input.isDown("ArrowLeft") || input.isDown("KeyA")) dx -= 1;
       if (input.isDown("ArrowRight") || input.isDown("KeyD")) dx += 1;
 
+      this.thrusting = dx !== 0 || dy !== 0;
       if (dx !== 0 && dy !== 0) {
         const inv = 1 / Math.SQRT2;
         dx *= inv;
@@ -265,10 +273,21 @@
       }
 
       this.boosting = input.isDown("Space");
-      const speed = CONFIG.playerSpeed * (this.boosting ? CONFIG.boostMultiplier : 1);
+      const targetSpeed = CONFIG.playerSpeed * (this.boosting ? CONFIG.boostMultiplier : 1);
+      const accel = 11;
 
-      this.x = Math.max(this.radius + 8, Math.min(bounds.width - this.radius - 8, this.x + dx * speed * dt));
-      this.y = Math.max(this.radius + 8, Math.min(bounds.height - this.radius - 8, this.y + dy * speed * dt));
+      this.vx += (dx * targetSpeed - this.vx) * Math.min(1, accel * dt);
+      this.vy += (dy * targetSpeed - this.vy) * Math.min(1, accel * dt);
+
+      this.x = Math.max(this.radius + 8, Math.min(bounds.width - this.radius - 8, this.x + this.vx * dt));
+      this.y = Math.max(this.radius + 8, Math.min(bounds.height - this.radius - 8, this.y + this.vy * dt));
+
+      // Smoothly rotate toward movement direction (or level out when idle)
+      const targetAngle = this.thrusting ? Math.atan2(dy, dx) * 0.45 : 0;
+      let diff = targetAngle - this.angle;
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+      this.angle += diff * Math.min(1, 10 * dt);
 
       if (this.invulnTimer > 0) {
         this.invulnTimer = Math.max(0, this.invulnTimer - dt);
@@ -282,10 +301,12 @@
 
       ctx.save();
       ctx.translate(this.x, this.y);
+      ctx.rotate(this.angle);
 
-      // Thruster flame
-      const flameLen = this.boosting ? 22 + Math.random() * 8 : 12 + Math.random() * 4;
-      ctx.fillStyle = this.boosting ? "#fbbf24" : "#38bdf8";
+      // Responsive thruster flame
+      const baseFlame = this.thrusting ? 16 : 8;
+      const flameLen = (this.boosting ? baseFlame * 1.6 : baseFlame) + Math.random() * 6;
+      ctx.fillStyle = this.boosting ? "#fbbf24" : "#22d3ee";
       ctx.beginPath();
       ctx.moveTo(-14, -5);
       ctx.lineTo(-14 - flameLen, 0);
