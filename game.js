@@ -255,6 +255,7 @@
       this.invulnTimer = 0;
       this.boosting = false;
       this.thrusting = false;
+      this.carrying = false;
     }
 
     update(dt, input, bounds) {
@@ -329,6 +330,17 @@
       ctx.beginPath();
       ctx.arc(4, 0, 4.5, 0, Math.PI * 2);
       ctx.fill();
+
+      // Carried cargo indicator on ship
+      if (this.carrying) {
+        ctx.fillStyle = "#fbbf24";
+        ctx.strokeStyle = "#fef3c7";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.roundRect(-6, -18, 10, 8, 2);
+        ctx.fill();
+        ctx.stroke();
+      }
 
       ctx.restore();
     }
@@ -408,6 +420,78 @@
     }
   }
 
+  class DestinationZone {
+    constructor(width, height) {
+      this.radius = 30;
+      this.x = width - 90;
+      this.y = Math.random() * (height - 120) + 60;
+      this.pulse = 0;
+    }
+
+    update(dt) {
+      this.pulse += dt * 4;
+    }
+
+    draw(ctx) {
+      const ringR = this.radius + Math.sin(this.pulse) * 5;
+      ctx.save();
+      ctx.translate(this.x, this.y);
+
+      ctx.fillStyle = "rgba(34, 211, 238, 0.14)";
+      ctx.beginPath();
+      ctx.arc(0, 0, this.radius, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = "#22d3ee";
+      ctx.lineWidth = 2.5;
+      ctx.setLineDash([8, 6]);
+      ctx.beginPath();
+      ctx.arc(0, 0, ringR, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.fillStyle = "#22d3ee";
+      ctx.font = "bold 11px system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("DROP ZONE", 0, -this.radius - 10);
+      ctx.restore();
+    }
+  }
+
+  class FeedbackEffect {
+    constructor(x, y, text, color) {
+      this.x = x;
+      this.y = y;
+      this.text = text;
+      this.color = color;
+      this.life = 1.0;
+      this.ringRadius = 12;
+    }
+
+    update(dt) {
+      this.life -= dt * 1.1;
+      this.y -= dt * 28;
+      this.ringRadius += dt * 55;
+    }
+
+    draw(ctx) {
+      if (this.life <= 0) return;
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, this.life);
+      ctx.strokeStyle = this.color;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(this.x, this.y, this.ringRadius, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.fillStyle = this.color;
+      ctx.font = "bold 13px system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(this.text, this.x, this.y - 14);
+      ctx.restore();
+    }
+  }
+
   class Game {
     constructor() {
       this.canvas = document.getElementById("gameCanvas");
@@ -422,6 +506,7 @@
       this.musicToggle = document.getElementById("musicToggle");
       this.scoreEl = document.getElementById("score");
       this.deliveriesEl = document.getElementById("deliveries");
+      this.cargoStatusEl = document.getElementById("cargoStatus");
       this.shieldEl = document.getElementById("shield");
 
       this.panels = {
@@ -499,6 +584,8 @@
       this.player = new Player(110, CONFIG.height / 2);
       this.asteroids = [];
       this.cargos = [];
+      this.effects = [];
+      this.destination = null;
       this.asteroidTimer = 0;
       this.cargoTimer = 1.5;
       this.score = 0;
@@ -532,6 +619,8 @@
     updateHud() {
       this.scoreEl.textContent = Math.floor(this.score);
       this.deliveriesEl.textContent = this.deliveries;
+      this.cargoStatusEl.textContent = this.player.carrying ? "CARRYING" : "EMPTY";
+      this.cargoStatusEl.style.color = this.player.carrying ? "#fbbf24" : "#f1f5f9";
       this.shieldEl.textContent = this.shield;
     }
 
@@ -609,10 +698,29 @@
           this.cargos.splice(i, 1);
           continue;
         }
-        if (this.circlesCollide(this.player, c)) {
+        if (!this.player.carrying && this.circlesCollide(this.player, c)) {
           this.cargos.splice(i, 1);
+          this.player.carrying = true;
+          this.destination = new DestinationZone(CONFIG.width, CONFIG.height);
+          this.effects.push(new FeedbackEffect(c.x, c.y, "CARGO PICKED UP!", "#fbbf24"));
+        }
+      }
+
+      if (this.destination) {
+        this.destination.update(dt);
+        if (this.player.carrying && this.circlesCollide(this.player, this.destination)) {
+          this.player.carrying = false;
           this.deliveries += 1;
-          this.score += 100;
+          this.score += 150;
+          this.effects.push(new FeedbackEffect(this.destination.x, this.destination.y, "+150 DELIVERED!", "#22d3ee"));
+          this.destination = null;
+        }
+      }
+
+      for (let i = this.effects.length - 1; i >= 0; i--) {
+        this.effects[i].update(dt);
+        if (this.effects[i].life <= 0) {
+          this.effects.splice(i, 1);
         }
       }
 
@@ -648,9 +756,11 @@
       if (this.state === "INTRO") {
         this.player.draw(ctx);
       } else if (this.state === "PLAYING") {
+        if (this.destination) this.destination.draw(ctx);
         for (const c of this.cargos) c.draw(ctx);
         for (const a of this.asteroids) a.draw(ctx);
         this.player.draw(ctx);
+        for (const e of this.effects) e.draw(ctx);
       }
     }
   }
