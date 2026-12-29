@@ -31,11 +31,72 @@
 
       <section id="overlay" class="overlay">
         <h1 id="overlayTitle" class="logo-animate">COSMIC COURIER</h1>
-        <p id="introDialogue" class="dialogue-box"></p>
-        <p id="overlaySubtitle" class="controls-hint">Move: WASD / Arrow Keys &bull; Boost: Space</p>
-        <div class="overlay-actions">
-          <button id="skipIntroBtn" class="btn-secondary" type="button">Skip Intro</button>
-          <button id="startBtn" type="button">Let's Start</button>
+
+        <div id="introPanel" class="menu-panel">
+          <p id="introDialogue" class="dialogue-box"></p>
+          <p id="overlaySubtitle" class="controls-hint">Move: WASD / Arrow Keys &bull; Boost: Space</p>
+          <div class="overlay-actions">
+            <button id="skipIntroBtn" class="btn-secondary" type="button">Skip Intro</button>
+            <button id="enterMenuBtn" type="button">Let's Start</button>
+          </div>
+        </div>
+
+        <div id="mainMenuPanel" class="menu-panel hidden">
+          <p class="menu-subtitle">Selected Sector: <strong id="selectedLevelLabel">Sector 1: Nebula Drift</strong></p>
+          <div class="menu-stack">
+            <button id="playBtn" type="button">Play</button>
+            <button id="levelsBtn" class="btn-secondary" type="button">Level Selection</button>
+            <button id="settingsBtn" class="btn-secondary" type="button">Settings</button>
+            <button id="instructionsBtn" class="btn-secondary" type="button">Instructions</button>
+          </div>
+        </div>
+
+        <div id="levelPanel" class="menu-panel hidden">
+          <h2 class="panel-heading">Select Sector</h2>
+          <div class="level-grid">
+            <button class="level-card active" data-level="0" type="button">
+              <strong>Sector 1: Nebula Drift</strong>
+              <span>Standard asteroid density</span>
+            </button>
+            <button class="level-card" data-level="1" type="button">
+              <strong>Sector 2: Asteroid Belt</strong>
+              <span>Faster hazards &bull; More cargo</span>
+            </button>
+            <button class="level-card" data-level="2" type="button">
+              <strong>Sector 3: Hyperion Core</strong>
+              <span>High-speed courier run</span>
+            </button>
+          </div>
+          <button class="btn-secondary back-btn" type="button">Back</button>
+        </div>
+
+        <div id="settingsPanel" class="menu-panel hidden">
+          <h2 class="panel-heading">Settings</h2>
+          <div class="settings-list">
+            <label class="setting-row">
+              <span>Ambient Music</span>
+              <input id="musicToggle" type="checkbox" checked />
+            </label>
+          </div>
+          <button class="btn-secondary back-btn" type="button">Back</button>
+        </div>
+
+        <div id="instructionsPanel" class="menu-panel hidden">
+          <h2 class="panel-heading">Mission Briefing</h2>
+          <ul class="instructions-list">
+            <li><strong>Move:</strong> WASD or Arrow Keys</li>
+            <li><strong>Boost:</strong> Hold Space for extra speed</li>
+            <li><strong>Objective:</strong> Collect golden cargo pods (+100 pts) and avoid asteroids.</li>
+          </ul>
+          <button class="btn-secondary back-btn" type="button">Back</button>
+        </div>
+
+        <div id="gameOverPanel" class="menu-panel hidden">
+          <p id="gameOverSummary" class="dialogue-box"></p>
+          <div class="overlay-actions">
+            <button id="retryBtn" type="button">Fly Again</button>
+            <button id="gameOverMenuBtn" class="btn-secondary" type="button">Main Menu</button>
+          </div>
         </div>
       </section>
     </div>

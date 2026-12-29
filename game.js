@@ -14,28 +14,36 @@
     invulnerableDuration: 1.4,
   };
 
+  const LEVELS = [
+    { name: "Sector 1: Nebula Drift", asteroidInterval: 1.15, speedMult: 1.0, cargoInterval: 3.2 },
+    { name: "Sector 2: Asteroid Belt", asteroidInterval: 0.85, speedMult: 1.25, cargoInterval: 2.7 },
+    { name: "Sector 3: Hyperion Core", asteroidInterval: 0.65, speedMult: 1.5, cargoInterval: 2.4 },
+  ];
+
   class AmbientAudio {
     constructor() {
       this.ctx = null;
+      this.master = null;
       this.running = false;
+      this.enabled = true;
     }
 
     start() {
-      if (this.running) return;
+      if (!this.enabled || this.running) return;
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
       if (!AudioCtx) return;
 
       this.ctx = new AudioCtx();
       this.running = true;
 
-      const master = this.ctx.createGain();
-      master.gain.value = 0.06;
-      master.connect(this.ctx.destination);
+      this.master = this.ctx.createGain();
+      this.master.gain.value = 0.06;
+      this.master.connect(this.ctx.destination);
 
       const filter = this.ctx.createBiquadFilter();
       filter.type = "lowpass";
       filter.frequency.value = 420;
-      filter.connect(master);
+      filter.connect(this.master);
 
       const freqs = [110, 164.81, 220, 277.18];
       freqs.forEach((f, idx) => {
@@ -45,6 +53,15 @@
         osc.connect(filter);
         osc.start();
       });
+    }
+
+    setEnabled(enabled) {
+      this.enabled = enabled;
+      if (this.master) {
+        this.master.gain.value = enabled ? 0.06 : 0;
+      } else if (enabled) {
+        this.start();
+      }
     }
   }
 
@@ -377,16 +394,28 @@
       this.overlay = document.getElementById("overlay");
       this.overlayTitle = document.getElementById("overlayTitle");
       this.introDialogue = document.getElementById("introDialogue");
-      this.overlaySubtitle = document.getElementById("overlaySubtitle");
       this.skipIntroBtn = document.getElementById("skipIntroBtn");
-      this.startBtn = document.getElementById("startBtn");
+      this.enterMenuBtn = document.getElementById("enterMenuBtn");
+      this.selectedLevelLabel = document.getElementById("selectedLevelLabel");
+      this.gameOverSummary = document.getElementById("gameOverSummary");
+      this.musicToggle = document.getElementById("musicToggle");
       this.scoreEl = document.getElementById("score");
       this.deliveriesEl = document.getElementById("deliveries");
       this.shieldEl = document.getElementById("shield");
 
+      this.panels = {
+        intro: document.getElementById("introPanel"),
+        menu: document.getElementById("mainMenuPanel"),
+        level: document.getElementById("levelPanel"),
+        settings: document.getElementById("settingsPanel"),
+        instructions: document.getElementById("instructionsPanel"),
+        gameOver: document.getElementById("gameOverPanel"),
+      };
+
       this.input = new InputHandler();
       this.spaceEnv = new SpaceEnvironment(CONFIG.width, CONFIG.height);
       this.audio = new AmbientAudio();
+      this.selectedLevel = 0;
 
       this.introText =
         "Welcome aboard, Courier. Your mission: pilot the starfighter through the asteroid belt, collect golden cargo pods, and keep your shields intact.";
@@ -397,13 +426,52 @@
       this.state = "INTRO";
       this.lastTime = 0;
       this.resetEntities();
+      this.bindMenuEvents();
 
-      this.skipIntroBtn.addEventListener("click", () => this.skipIntro());
-      this.startBtn.addEventListener("click", () => {
-        this.audio.start();
-        this.start();
-      });
       requestAnimationFrame((t) => this.loop(t));
+    }
+
+    bindMenuEvents() {
+      this.skipIntroBtn.addEventListener("click", () => this.skipIntro());
+      this.enterMenuBtn.addEventListener("click", () => {
+        this.audio.start();
+        this.state = "MENU";
+        this.showPanel("menu");
+      });
+
+      document.getElementById("playBtn").addEventListener("click", () => this.start());
+      document.getElementById("levelsBtn").addEventListener("click", () => this.showPanel("level"));
+      document.getElementById("settingsBtn").addEventListener("click", () => this.showPanel("settings"));
+      document.getElementById("instructionsBtn").addEventListener("click", () => this.showPanel("instructions"));
+      document.getElementById("retryBtn").addEventListener("click", () => this.start());
+      document.getElementById("gameOverMenuBtn").addEventListener("click", () => {
+        this.overlayTitle.textContent = "COSMIC COURIER";
+        this.state = "MENU";
+        this.showPanel("menu");
+      });
+
+      document.querySelectorAll(".back-btn").forEach((btn) => {
+        btn.addEventListener("click", () => this.showPanel("menu"));
+      });
+
+      document.querySelectorAll(".level-card").forEach((card) => {
+        card.addEventListener("click", () => {
+          document.querySelectorAll(".level-card").forEach((c) => c.classList.remove("active"));
+          card.classList.add("active");
+          this.selectedLevel = Number(card.dataset.level);
+          this.selectedLevelLabel.textContent = LEVELS[this.selectedLevel].name;
+        });
+      });
+
+      this.musicToggle.addEventListener("change", (e) => {
+        this.audio.setEnabled(e.target.checked);
+      });
+    }
+
+    showPanel(name) {
+      Object.entries(this.panels).forEach(([key, el]) => {
+        el.classList.toggle("hidden", key !== name);
+      });
     }
 
     resetEntities() {
@@ -435,9 +503,8 @@
     gameOver() {
       this.state = "GAME_OVER";
       this.overlayTitle.textContent = "MISSION FAILED";
-      this.introDialogue.textContent = `Final Score: ${Math.floor(this.score)} | Deliveries: ${this.deliveries}`;
-      this.skipIntroBtn.style.display = "none";
-      this.startBtn.textContent = "Fly Again";
+      this.gameOverSummary.textContent = `Final Score: ${Math.floor(this.score)} | Deliveries: ${this.deliveries}`;
+      this.showPanel("gameOver");
       this.overlay.classList.remove("hidden");
     }
 
@@ -480,14 +547,17 @@
       this.score += dt * 10;
       this.player.update(dt, this.input, CONFIG);
 
+      const lvl = LEVELS[this.selectedLevel];
       this.asteroidTimer += dt;
-      if (this.asteroidTimer >= CONFIG.asteroidSpawnInterval) {
+      if (this.asteroidTimer >= lvl.asteroidInterval) {
         this.asteroidTimer = 0;
-        this.asteroids.push(new Asteroid(CONFIG.width, CONFIG.height));
+        const a = new Asteroid(CONFIG.width, CONFIG.height);
+        a.speed *= lvl.speedMult;
+        this.asteroids.push(a);
       }
 
       this.cargoTimer += dt;
-      if (this.cargoTimer >= CONFIG.cargoSpawnInterval) {
+      if (this.cargoTimer >= lvl.cargoInterval) {
         this.cargoTimer = 0;
         this.cargos.push(new CargoPod(CONFIG.width, CONFIG.height));
       }
