@@ -15,9 +15,9 @@
   };
 
   const LEVELS = [
-    { name: "Sector 1: Nebula Drift", asteroidInterval: 1.15, speedMult: 1.0, cargoInterval: 3.2 },
-    { name: "Sector 2: Asteroid Belt", asteroidInterval: 0.85, speedMult: 1.25, cargoInterval: 2.7 },
-    { name: "Sector 3: Hyperion Core", asteroidInterval: 0.65, speedMult: 1.5, cargoInterval: 2.4 },
+    { name: "Level 1: First Delivery", isTraining: true, asteroidInterval: 999, speedMult: 0, cargoInterval: 999 },
+    { name: "Sector 2: Asteroid Belt", isTraining: false, asteroidInterval: 0.85, speedMult: 1.25, cargoInterval: 2.7 },
+    { name: "Sector 3: Hyperion Core", isTraining: false, asteroidInterval: 0.65, speedMult: 1.5, cargoInterval: 2.4 },
   ];
 
   class AmbientAudio {
@@ -678,6 +678,14 @@
 
     start() {
       this.resetEntities();
+      const lvl = LEVELS[this.selectedLevel];
+      if (lvl.isTraining) {
+        const pod = new CargoPod(CONFIG.width, CONFIG.height);
+        pod.x = CONFIG.width * 0.48;
+        pod.y = CONFIG.height * 0.5;
+        pod.speed = 0;
+        this.cargos.push(pod);
+      }
       this.state = "PLAYING";
       this.overlay.classList.add("hidden");
     }
@@ -732,18 +740,20 @@
       this.player.update(dt, this.input, CONFIG);
 
       const lvl = LEVELS[this.selectedLevel];
-      this.asteroidTimer += dt;
-      if (this.asteroidTimer >= lvl.asteroidInterval) {
-        this.asteroidTimer = 0;
-        const a = new Asteroid(CONFIG.width, CONFIG.height);
-        a.speed *= lvl.speedMult;
-        this.asteroids.push(a);
-      }
+      if (!lvl.isTraining) {
+        this.asteroidTimer += dt;
+        if (this.asteroidTimer >= lvl.asteroidInterval) {
+          this.asteroidTimer = 0;
+          const a = new Asteroid(CONFIG.width, CONFIG.height);
+          a.speed *= lvl.speedMult;
+          this.asteroids.push(a);
+        }
 
-      this.cargoTimer += dt;
-      if (this.cargoTimer >= lvl.cargoInterval) {
-        this.cargoTimer = 0;
-        this.cargos.push(new CargoPod(CONFIG.width, CONFIG.height));
+        this.cargoTimer += dt;
+        if (this.cargoTimer >= lvl.cargoInterval) {
+          this.cargoTimer = 0;
+          this.cargos.push(new CargoPod(CONFIG.width, CONFIG.height));
+        }
       }
 
       for (let i = this.asteroids.length - 1; i >= 0; i--) {
@@ -794,6 +804,13 @@
           this.particles.burst(this.destination.x, this.destination.y, "#22d3ee", 26);
           this.audio.playSfx("delivery");
           this.destination = null;
+          if (lvl.isTraining) {
+            const nextPod = new CargoPod(CONFIG.width, CONFIG.height);
+            nextPod.x = CONFIG.width * 0.42;
+            nextPod.y = Math.random() * (CONFIG.height - 160) + 80;
+            nextPod.speed = 0;
+            this.cargos.push(nextPod);
+          }
         }
       }
 
@@ -844,6 +861,28 @@
         this.player.draw(ctx);
         this.particles.draw(ctx);
         for (const e of this.effects) e.draw(ctx);
+
+        if (LEVELS[this.selectedLevel].isTraining) {
+          const objText = this.player.carrying
+            ? "OBJECTIVE 2/2: Deliver the cargo pod to the cyan DROP ZONE"
+            : this.deliveries > 0
+            ? "GREAT JOB! Collect another pod or return to Main Menu for Sector 2"
+            : "OBJECTIVE 1/2: Use WASD / Arrow Keys to collect the golden Cargo Pod";
+          ctx.save();
+          ctx.fillStyle = "rgba(11, 17, 40, 0.82)";
+          ctx.strokeStyle = "rgba(34, 211, 238, 0.4)";
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.roundRect(CONFIG.width / 2 - 270, 14, 540, 34, 8);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = "#f1f5f9";
+          ctx.font = "600 13px system-ui, sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText(objText, CONFIG.width / 2, 36);
+          ctx.restore();
+        }
       }
     }
   }
